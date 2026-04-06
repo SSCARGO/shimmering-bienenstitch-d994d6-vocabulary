@@ -1,0 +1,578 @@
+
+
+
+
+AI VOCABULARY COACH
+Product Requirements Document (PRD)
+Version 1.0  |  April 2026
+Competitive Exam Vocabulary Learning PWA
+
+
+Gemini api key : AIzaSyCpoIKrcBETu3ciThQQk9vuocxV1bUU24s
+1. Introduction
+1.1 Purpose
+This document defines the complete product requirements for AI Vocabulary Coach, a Progressive Web Application (PWA) that helps competitive exam aspirants build and retain a large vocabulary through AI-powered extraction, spaced repetition, analytics, and an intelligent chatbot strategist.
+1.2 Background & Motivation
+Competitive exam aspirants (SSC, UPSC, CAT, GRE, IELTS, Bank PO, etc.) consume enormous quantities of study material daily — PDFs, notes, videos, images — but struggle to extract, organize, and retain vocabulary systematically. Existing tools require manual entry and lack personalized analytics. AI Vocabulary Coach automates the entire pipeline from resource upload to retention-optimized revision.
+1.3 Scope
+•	Supports PDF, text, image (OCR), and video (speech-to-text) uploads.
+•	Extracts vocabulary using Gemini AI API.
+•	Stores all data locally (IndexedDB / SQLite via OPFS) — no cloud sync required.
+•	Teaches vocabulary via spaced repetition, flashcards, quizzes, audio, and contextual exercises.
+•	Generates analytical reports every 4 hours via a background service worker.
+•	Provides a Gemini-powered chatbot that acts as a personal vocabulary strategist.
+•	Fully offline-capable and installable as a PWA.
+ 
+2. Goals & Success Metrics
+2.1 Primary Goals
+1.	Automate vocabulary extraction from any study resource with zero manual effort.
+2.	Prevent cognitive overload by intelligently scheduling vocabulary intake.
+3.	Maximize long-term retention through spaced repetition and error-targeted practice.
+4.	Provide actionable, data-driven insights every 4 hours.
+5.	Enable the user to converse with an AI strategist about their learning plan.
+2.2 Key Success Metrics
+Metric	Target
+Vocabulary retention rate	>= 85% at 7-day review
+Daily vocabulary intake accuracy	Planner keeps error rate < 15%
+Report delivery reliability	100% of 4-hour cycles trigger
+Extraction precision	>= 90% relevant vocabulary extracted by Gemini
+User daily active sessions	>= 2 sessions per day
+Chatbot insight acceptance rate	>= 70% recommendations followed
+ 
+3. User Personas
+3.1 Primary User — Competitive Exam Aspirant
+Attribute	Details
+Name	Riya / Arjun — typical SSC/UPSC/CAT aspirant
+Age	19 – 28 years
+Device	Laptop (primary), Android phone (secondary)
+Study style	Uploads PDFs & notes daily; watches YouTube lectures
+Pain points	Forgetting words, no centralized vocab tracker, manual effort
+Goal	Score 95+ percentile in vocabulary section of competitive exam
+ 
+4. Feature Specifications
+F1 — Resource Upload System
+Users can upload one or more study resources at any time. The system handles format detection and routes each file to the correct extraction pipeline.
+Supported Formats
+•	PDF — parsed using PDF.js or pdf-parse
+•	Text files (.txt, .md, .docx) — read directly
+•	Images (.jpg, .png, .webp) — OCR via Tesseract.js
+•	Videos (.mp4, .webm, YouTube URL) — speech-to-text via Web Speech API / Gemini Audio
+Extraction Pipeline
+Upload → Detect Format → Extract Raw Text → Send to Gemini → Receive Structured Vocabulary JSON → Deduplicate → Store in Pending Queue
+Gemini Extraction Prompt
+The system sends extracted text with a structured prompt requesting Gemini to return a JSON array of vocabulary objects, each containing: word, type (word/idiom/phrase/phrasal-verb/synonym-set/antonym-set/homophone/foreign-word), meaning, example sentence, synonyms, antonyms, difficulty (easy/medium/hard), and source context.
+
+F2 — Local Vocabulary Database
+All vocabulary is stored locally in IndexedDB (primary) with optional OPFS SQLite for advanced queries. No data leaves the device except Gemini API calls.
+Vocabulary Item Schema
+Field	Type	Description
+id	UUID	Unique identifier
+word	string	The vocabulary item
+type	enum	word | idiom | phrase | phrasal_verb | synonym | antonym | homophone | foreign
+meaning	string	Full definition
+example	string	Usage sentence
+synonyms	string[]	Related words
+antonyms	string[]	Opposite words
+source	string	Filename / upload batch ID
+difficulty	enum	easy | medium | hard
+mastery_level	0–5	0=new, 5=mastered
+last_review	timestamp	Last quiz/revision time
+next_review	timestamp	Next scheduled review (SRS)
+error_count	integer	Total quiz errors
+streak	integer	Consecutive correct answers
+status	enum	pending | active | mastered | suspended
+
+F3 — Planner Optimization System
+Prevents cognitive overload by intelligently controlling how many new vocabulary items enter the active learning queue each day.
+Algorithm Logic
+•	All newly extracted vocabulary enters the Pending Queue first.
+•	Every day (and after each 4-hour cycle), the Planner Engine reads: active vocabulary count, revision backlog size, retention rate, and weak category distribution.
+•	If retention >= 85% and backlog < 30: introduce up to 60 new items/day.
+•	If retention 80–84% or backlog 30–60: introduce up to 30 new items/day.
+•	If retention < 80% or backlog > 60: introduce 0 new items; prioritize revision.
+•	The Planner also balances vocabulary type: at most 30% of daily new items from a single type.
+The Gemini API generates a human-readable daily plan explaining the schedule and rationale.
+
+F4 — Learning Engine (Spaced Repetition)
+Teaches vocabulary using a modified SM-2 spaced repetition algorithm combined with multiple teaching modalities.
+Spaced Repetition Intervals
+Mastery Level	Next Review Interval
+0 (New)	4 hours
+1 (Seen)	1 day
+2 (Recognized)	3 days
+3 (Familiar)	7 days
+4 (Known)	14 days
+5 (Mastered)	30 days
+Teaching Modalities
+•	Flashcards — word on front, meaning + example on back
+•	Multiple-choice quizzes — choose correct meaning, choose correct word
+•	Fill-in-the-blank — contextual sentence with gap
+•	Audio pronunciation playback (Web Speech API)
+•	Synonym/antonym matching exercises
+•	Error-targeted comparison quizzes (e.g., look up vs look into vs look over)
+
+F5 — Progress Tracking
+The dashboard displays real-time learning metrics organized into clear visual panels.
+Tracked Metrics
+•	Total vocabulary extracted (all time)
+•	Active vocabulary (currently in learning cycle)
+•	Mastered vocabulary (mastery level 5)
+•	Pending vocabulary (queue not yet introduced)
+•	Today's words learned and revised
+•	Retention rate (% correct in last 7 days)
+•	Revision backlog (overdue items)
+•	Category breakdown: words / idioms / phrasal verbs / synonyms / etc.
+•	Daily learning streak
+•	Weak vocabulary list (error_count >= 3)
+
+F6 — Analytics & Report Generation (Every 4 Hours)
+A background Service Worker triggers the analytics pipeline every 4 hours, even when the app tab is closed.
+Analytics Pipeline
+6.	Data Collector: reads all learning events from the last 4-hour window.
+7.	Metrics Engine: calculates retention rate, growth rate, error frequency by category, forgotten word list, revision backlog, and memory decay risk score.
+8.	Gemini Insight Generator: sends structured metrics to Gemini API with a prompt requesting a report with strategic recommendations.
+9.	Report Storage: full report saved to IndexedDB; shown in Reports dashboard.
+10.	Notification Delivery: short summary pushed via PWA Notification API.
+Sample Report Notification
+"Vocabulary Report (4hr): 60 learned, 120 revised. Retention: 84%. Weak areas: phrasal verbs (28% error). Action: 12-min phrasal verb session + reduce new intake by 30%."
+
+F7 — AI Strategy Chatbot
+A Gemini-powered conversational assistant that acts as a personal vocabulary coach. The chatbot has full access to the user's learning data and chat history.
+Chatbot Capabilities
+•	Answer questions about daily plan, revision schedule, and weak areas.
+•	Suggest strategies for balancing vocabulary with other subjects.
+•	Generate personalized study plans for upcoming exams.
+•	Warn when uploaded resources will overload the learning system.
+•	Summarize all past chat to build a persistent user learning profile.
+Context Provided to Gemini per Message
+•	Total vocab, active vocab, retention rate, revision backlog
+•	Top 5 weak categories and their error rates
+•	Last 10 chat messages (rolling window)
+•	Recent upload history and pending queue size
+
+F8 — Error Analysis System
+Goes beyond correct/incorrect to identify patterns in the user's mistakes and generate targeted remediation.
+Error Pattern Detection
+•	Confusion between similar phrasal verbs (e.g., look up / look into / look over)
+•	Misremembering idiomatic meaning vs. literal meaning
+•	Synonym pair confusion (e.g., affect vs. effect)
+•	Homophone mix-ups (e.g., council vs. counsel)
+•	Difficulty with foreign-origin words (e.g., schadenfreude, zeitgeist)
+Automated Remediation
+When a pattern is detected, the system auto-generates a Targeted Practice Session: a comparison quiz or contextual fill-in exercise focused exclusively on the confused group.
+
+F9 — Notification System
+•	Revision reminders: push notification 30 minutes before overdue reviews.
+•	4-hour analytics report: automatic background notification with summary.
+•	Daily planner: morning notification with today's learning plan.
+•	Streak alerts: motivational notification when streak is at risk.
+•	Upload confirmation: notification after vocabulary extraction is complete.
+
+F10 — PWA & Offline Support
+•	Installable on Windows, macOS, Linux, Android, iOS via browser install prompt.
+•	Service Worker caches all app assets for offline use.
+•	Analytics worker runs in background even when app is not focused.
+•	All learning sessions work offline; Gemini API calls queue and retry when online.
+•	Manifest includes app name, icon, theme color, and start URL.
+ 
+5. Technical Architecture
+5.1 Project Structure
+/vocab-ai-app
+  index.html            — App shell and layout
+  styles.css            — UI design system
+  main.js               — App entry point / router
+  /modules
+    database.js         — IndexedDB schema, CRUD operations
+    vocabularyExtractor.js — Gemini extraction pipeline
+    plannerEngine.js    — Daily intake optimizer
+    learningEngine.js   — SRS algorithm + quiz generator
+    analyticsEngine.js  — 4-hour metrics + Gemini insights
+    chatbotEngine.js    — Gemini chatbot context manager
+    errorAnalyzer.js    — Pattern detection + remediation
+    notificationManager.js — Push notification scheduler
+  /services
+    geminiService.js    — Gemini API wrapper
+    resourceProcessor.js — PDF/image/video text extractor
+  /storage
+    indexedDB.js        — DB init, migrations, indexes
+  /workers
+    analyticsWorker.js  — Background Periodic Sync worker
+  /pwa
+    manifest.json       — PWA manifest
+    service-worker.js   — Caching + background sync
+5.2 Technology Stack
+Layer	Technology
+Frontend	Vanilla JS (ES2022 modules) + CSS custom properties
+AI / NLP	Google Gemini API (gemini-1.5-flash)
+Local DB	IndexedDB (primary), OPFS SQLite (optional)
+PDF parsing	PDF.js (Mozilla)
+Image OCR	Tesseract.js
+Audio/Video	Web Speech API + Gemini Audio (fallback)
+PWA	Service Worker + Web App Manifest + Periodic Background Sync
+Notifications	Web Push API + Notification API
+Spaced Rep.	Custom SM-2 implementation in learningEngine.js
+Bundler	Vite (dev + build)
+5.3 Data Flow Summary
+Upload Resource → resourceProcessor.js (extract text) → geminiService.js (extract vocab) → database.js (store in pending queue) → plannerEngine.js (schedule new items) → learningEngine.js (SRS flashcards/quizzes) → database.js (record results) → analyticsEngine.js (every 4h) → Gemini API (generate insight) → Notification + Dashboard Report
+ 
+6. Recommended Build Sequence
+Build the system in this order to avoid dependency issues:
+11.	Project structure, Vite setup, service worker skeleton, manifest.json
+12.	IndexedDB schema — all tables, indexes, CRUD functions
+13.	Resource upload UI + resourceProcessor.js (PDF, text, image, video)
+14.	geminiService.js — Gemini API wrapper with retry logic
+15.	vocabularyExtractor.js — extraction + structuring pipeline
+16.	plannerEngine.js — daily intake optimization algorithm
+17.	learningEngine.js — SRS algorithm, flashcard generator, quiz generator
+18.	errorAnalyzer.js — pattern detection, remediation generator
+19.	analyticsEngine.js — 4-hour report pipeline
+20.	chatbotEngine.js — Gemini chatbot with data context
+21.	notificationManager.js — revision and report notifications
+22.	Full UI — Dashboard, Vocabulary List, Reports, Chat, Settings
+23.	PWA hardening — offline support, install prompt, background sync
+24.	Testing — 500-word simulation, quiz accuracy, chatbot insight quality
+ 
+7. Non-Functional Requirements
+Requirement	Specification
+Performance	Page load < 2s; quiz interaction < 100ms
+Offline	100% learning functionality offline; API calls queued
+Privacy	No vocabulary data sent to any server; only Gemini API calls
+Storage	Up to 50MB IndexedDB usage supported
+Compatibility	Chrome 108+, Edge 108+, Firefox 115+, Safari 16+
+Accessibility	WCAG 2.1 AA — keyboard navigation, ARIA labels, color contrast
+Notifications	Delivered within 5 minutes of scheduled time
+API resilience	Exponential backoff on Gemini API failures; graceful offline fallback
+ 
+8. Constraints & Assumptions
+8.1 Constraints
+•	Gemini API key must be provided by the user via the Settings page.
+•	Video transcription via Gemini Audio may incur API costs; user is informed.
+•	Periodic Background Sync requires Chrome on Android; fallback uses setInterval.
+•	OCR accuracy depends on image quality (Tesseract.js works best at >= 150 DPI).
+8.2 Out of Scope (v1.0)
+•	Cloud sync or multi-device support
+•	Social/collaborative features
+•	Native mobile app (iOS/Android)
+•	Grammar or writing exercises (vocabulary only)
+ 
+9. Appendix
+A. Vocabulary Types Supported
+Type	Example
+Difficult word	Ephemeral — lasting for a very short time
+Idiom	Hit the nail on the head — to be exactly right
+Phrase	In the nick of time — just in time
+Phrasal verb	Look into — to investigate
+Synonym set	Angry: irate, furious, livid, incensed
+Antonym set	Brave ↔ Cowardly
+Homophone	Counsel (advice) vs. Council (governing body)
+Foreign word	Schadenfreude (German) — pleasure from others' misfortune
+
+SKILL.md for
+Use this skill to build the AI Vocabulary Coach PWA. Triggers when the user asks to create, extend, or debug any part of the vocab-ai-app project including: resource upload system, Gemini vocabulary extraction, IndexedDB schema, planner engine, learning engine (spaced repetition), analytics engine (4-hour reports), chatbot engine, error analyzer, notification system, or PWA service worker. Also triggers when user asks to generate test data, simulate quizzes, or optimize the Gemini prompt for vocabulary extraction. Do NOT use for generic web development unrelated to vocabulary learning.
+License
+MIT
+AI Vocabulary Coach — Build Skill
+Overview
+This skill guides step-by-step construction of vocab-ai-app, a PWA that extracts vocabulary from uploaded PDFs/images/videos using Gemini AI, teaches via spaced repetition, generates 4-hour analytics reports, and provides an AI strategy chatbot.
+
+---
+name: vocab-ai-coach
+description: "Use this skill to build the AI Vocabulary Coach PWA. Triggers when the user asks to create, extend, or debug any part of the vocab-ai-app project including: resource upload system, Gemini vocabulary extraction, IndexedDB schema, planner engine, learning engine (spaced repetition), analytics engine (4-hour reports), chatbot engine, error analyzer, notification system, or PWA service worker. Also triggers when user asks to generate test data, simulate quizzes, or optimize the Gemini prompt for vocabulary extraction. Do NOT use for generic web development unrelated to vocabulary learning."
+license: MIT
+---
+
+# AI Vocabulary Coach — Build Skill
+
+## Overview
+
+This skill guides step-by-step construction of `vocab-ai-app`, a PWA that extracts vocabulary from uploaded PDFs/images/videos using Gemini AI, teaches via spaced repetition, generates 4-hour analytics reports, and provides an AI strategy chatbot.
+
+---
+
+## Project Structure
+
+```
+/vocab-ai-app
+  index.html
+  styles.css
+  main.js
+  /modules
+    database.js
+    vocabularyExtractor.js
+    plannerEngine.js
+    learningEngine.js
+    analyticsEngine.js
+    chatbotEngine.js
+    errorAnalyzer.js
+    notificationManager.js
+  /services
+    geminiService.js
+    resourceProcessor.js
+  /storage
+    indexedDB.js
+  /workers
+    analyticsWorker.js
+  /pwa
+    manifest.json
+    service-worker.js
+```
+
+---
+
+## Build Sequence (Always Follow This Order)
+
+1. Project setup (Vite + PWA manifest + service worker skeleton)
+2. IndexedDB schema (all tables below)
+3. resourceProcessor.js (PDF.js, Tesseract.js, Web Speech API)
+4. geminiService.js (Gemini API wrapper with retry)
+5. vocabularyExtractor.js (extraction pipeline)
+6. plannerEngine.js (daily intake optimizer)
+7. learningEngine.js (SM-2 spaced repetition)
+8. errorAnalyzer.js (pattern detection)
+9. analyticsEngine.js (4-hour reports)
+10. chatbotEngine.js (Gemini chatbot with context)
+11. notificationManager.js
+12. Full UI (Dashboard, Vocab list, Reports, Chat, Settings)
+13. PWA hardening (offline, background sync)
+14. Testing (500-word simulation)
+
+---
+
+## IndexedDB Schema
+
+### Store: vocabulary
+| Field         | Type      | Notes                                          |
+|---------------|-----------|------------------------------------------------|
+| id            | UUID      | Primary key                                    |
+| word          | string    | The vocabulary item                            |
+| type          | enum      | word/idiom/phrase/phrasal_verb/synonym/antonym/homophone/foreign |
+| meaning       | string    | Full definition                                |
+| example       | string    | Usage sentence                                 |
+| synonyms      | string[]  |                                                |
+| antonyms      | string[]  |                                                |
+| source        | string    | Upload batch ID                                |
+| difficulty    | enum      | easy/medium/hard                               |
+| mastery_level | 0-5       | 0=new, 5=mastered                              |
+| last_review   | timestamp |                                                |
+| next_review   | timestamp | SRS scheduled time                             |
+| error_count   | integer   |                                                |
+| streak        | integer   | Consecutive correct answers                    |
+| status        | enum      | pending/active/mastered/suspended              |
+
+### Store: learning_events
+| Field      | Type      | Notes                            |
+|------------|-----------|----------------------------------|
+| id         | UUID      |                                  |
+| vocab_id   | UUID      | FK to vocabulary                 |
+| timestamp  | timestamp |                                  |
+| result     | boolean   | correct/incorrect                |
+| response_ms| integer   | Time taken to answer             |
+| session_id | UUID      |                                  |
+
+### Store: reports
+| Field       | Type      | Notes                       |
+|-------------|-----------|-----------------------------|
+| id          | UUID      |                             |
+| generated_at| timestamp |                             |
+| metrics     | JSON      | All computed stats           |
+| insight     | string    | Gemini-generated narrative  |
+| cycle_hours | integer   | Report interval (default 4) |
+
+### Store: chat_history
+| Field     | Type      | Notes                        |
+|-----------|-----------|------------------------------|
+| id        | UUID      |                              |
+| timestamp | timestamp |                              |
+| role      | enum      | user/assistant               |
+| content   | string    | Message text                 |
+| context   | JSON      | Learning data snapshot       |
+
+---
+
+## Gemini Vocabulary Extraction Prompt Template
+
+```
+You are a vocabulary extraction engine for competitive exam preparation.
+
+Given the following text extracted from a study resource, extract ALL vocabulary elements that are relevant for competitive exams.
+
+Return ONLY a valid JSON array. No preamble, no markdown, no explanation.
+
+Each object must have these exact fields:
+{
+  "word": "the vocabulary item",
+  "type": "word|idiom|phrase|phrasal_verb|synonym_set|antonym_set|homophone|foreign_word",
+  "meaning": "clear definition",
+  "example": "usage in a sentence",
+  "synonyms": ["word1", "word2"],
+  "antonyms": ["word1", "word2"],
+  "difficulty": "easy|medium|hard",
+  "source_context": "brief phrase from source showing context"
+}
+
+Include: difficult/uncommon words, idioms, phrases, phrasal verbs, synonym groups, antonym pairs, homophones, foreign-origin words.
+Exclude: common words (the, is, and), proper nouns, numbers.
+
+TEXT:
+{{EXTRACTED_TEXT}}
+```
+
+---
+
+## Planner Engine Logic
+
+```javascript
+function calculateDailyIntake({ retentionRate, backlogSize, activeVocabCount }) {
+  if (retentionRate < 0.80 || backlogSize > 60) return 0;      // Revision-only day
+  if (retentionRate < 0.85 || backlogSize > 30) return 30;     // Reduced intake
+  if (activeVocabCount > 500) return 40;                        // Normal load
+  return 60;                                                     // Full intake
+}
+// Type balance: max 30% of daily intake from any single vocabulary type
+```
+
+---
+
+## SRS Intervals (SM-2 Modified)
+
+| Mastery Level | Next Review  |
+|---------------|--------------|
+| 0 (New)       | 4 hours      |
+| 1 (Seen)      | 1 day        |
+| 2 (Recognized)| 3 days       |
+| 3 (Familiar)  | 7 days       |
+| 4 (Known)     | 14 days      |
+| 5 (Mastered)  | 30 days      |
+
+On correct answer: mastery_level++ (max 5), update next_review
+On incorrect answer: mastery_level = max(0, mastery_level - 1), next_review = now + 4h
+
+---
+
+## Analytics Engine (4-Hour Cycle)
+
+```javascript
+// Run every 4 hours via Periodic Background Sync or setInterval fallback
+async function runAnalyticsCycle() {
+  const events = await db.getLearningEventsSince(Date.now() - 4 * 3600 * 1000);
+  
+  const metrics = {
+    wordsLearned: countUnique(events, 'vocab_id', e => e.result),
+    wordsRevised: countUnique(events, 'vocab_id'),
+    retentionRate: calcRetention(events),
+    errorsByType: groupErrorsByVocabType(events),
+    backlog: await db.getOverdueCount(),
+    forgottenWords: await db.getHighErrorWords(threshold=3),
+    growthRate: await db.getGrowthRate(days=7),
+  };
+
+  const insight = await gemini.generateReport(metrics);  // Gemini call
+  await db.saveReport({ metrics, insight });
+  notificationManager.push(summarize(insight));          // Short push notification
+}
+```
+
+---
+
+## Chatbot Context Template
+
+Send this to Gemini on every chat message:
+
+```
+You are an expert vocabulary learning strategist for competitive exams.
+You only discuss vocabulary learning — nothing else.
+
+USER LEARNING DATA:
+- Total vocabulary: {{total}}
+- Active vocabulary: {{active}}
+- Retention rate (7 days): {{retentionRate}}%
+- Revision backlog: {{backlog}} words
+- Weak categories: {{weakCategories}}
+- Pending queue: {{pendingCount}} words
+- Recent uploads: {{recentUploads}}
+
+RECENT CHAT:
+{{last10Messages}}
+
+USER MESSAGE: {{userMessage}}
+
+Respond with specific, data-driven advice. Be concise. Focus only on vocabulary strategy.
+```
+
+---
+
+## Error Analyzer Patterns
+
+```javascript
+const patterns = [
+  { type: 'phrasal_verb_confusion', condition: (errors) => hasSimilarRoot(errors, 'phrasal_verb') },
+  { type: 'idiom_literal_confusion', condition: (errors) => highErrorRate(errors, 'idiom', 0.3) },
+  { type: 'synonym_confusion',       condition: (errors) => hasSharedSynonymGroup(errors) },
+  { type: 'homophone_mixup',         condition: (errors) => hasHomophoneErrors(errors) },
+];
+
+// For each detected pattern → generate targeted comparison quiz
+```
+
+---
+
+## PWA Requirements
+
+### manifest.json
+```json
+{
+  "name": "AI Vocabulary Coach",
+  "short_name": "VocabCoach",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#1A3C6E",
+  "theme_color": "#2E75B6",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
+```
+
+### Service Worker Key Events
+- `install`: cache all app assets
+- `fetch`: network-first for API calls; cache-first for static assets
+- `periodicsync`: trigger analyticsWorker every 4 hours
+- `push`: display analytics report notifications
+
+---
+
+## Testing Checklist
+
+- [ ] Upload a PDF → verify vocabulary extracted correctly
+- [ ] Upload an image with text → verify OCR + extraction
+- [ ] Complete a quiz session → verify SRS intervals updated
+- [ ] Simulate 500-word dataset → run analytics cycle → verify report
+- [ ] Test chatbot with weak-area data → verify targeted advice
+- [ ] Test offline mode → verify learning sessions work
+- [ ] Verify 4-hour background notification fires correctly
+- [ ] Install as PWA → verify installable on Chrome
+- [ ] Test planner: upload 300 words while backlog=70 → verify intake=0
+- [ ] Trigger error pattern (phrasal verb confusion) → verify targeted quiz generated
+
+---
+
+## Common Pitfalls
+
+- IndexedDB is async everywhere — always use async/await, never synchronous reads.
+- Periodic Background Sync requires HTTPS and only works on Chrome Android. Use setInterval(analyticsWorker, 4*3600*1000) as desktop fallback.
+- Gemini API has rate limits — implement exponential backoff (1s, 2s, 4s, 8s).
+- Tesseract.js is slow for large images — run in a Web Worker to avoid UI blocking.
+- PDF.js requires a worker script — serve pdf.worker.min.js from /public/.
+- Never run the analytics engine during an active quiz session — queue it for after.
+- Keep chat history rolling window at last 10 messages to avoid Gemini token overflow.
+- Always debounce IndexedDB writes by 500ms when recording rapid quiz events.
+
+---
+
+## Gemini Model
+
+Always use: `gemini-1.5-flash` (fast, free, supports large context)
+Fallback: `gemini-1.0-pro`
+
+

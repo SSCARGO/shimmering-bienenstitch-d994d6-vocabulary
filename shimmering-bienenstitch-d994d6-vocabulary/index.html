@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="AI-powered vocabulary learning for competitive exams using spaced repetition and Gemini AI." />
+  <title>AI Vocabulary Coach</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#58a6ff" />
+  <style>
+    body { margin: 0; background: #0d1117; color: #e6edf3; font-family: 'DM Sans', sans-serif; }
+    #root-loader {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      height: 100vh; gap: 16px; font-size: 15px; color: #8b949e;
+    }
+    .loader-spin {
+      width: 36px; height: 36px; border: 3px solid #30363d; border-top-color: #58a6ff;
+      border-radius: 50%; animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div id="root">
+    <div id="root-loader">
+      <div class="loader-spin"></div>
+      <div>Loading AI Vocabulary Coach...</div>
+    </div>
+  </div>
+
+  <!-- React 18 from CDN -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+
+  <!-- Babel standalone for JSX transformation -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- App source (transpiled by Babel in-browser) -->
+  <script type="text/babel" data-type="module" src="./VocabCoach_v2.jsx"></script>
+
+</body>
+</html>
